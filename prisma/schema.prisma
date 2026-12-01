@@ -1,0 +1,221 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UnitType {
+  FAKULTAS
+  UNIT_LAYANAN
+}
+
+enum DisabilityType {
+  TUNANETRA
+  TUNARUNGU
+  DAKSA
+  NEURODIVERGEN
+  LAINNYA
+}
+
+enum Gender {
+  L
+  P
+}
+
+enum FacilityComponent {
+  RAMP
+  LIFT
+  TOILET
+  GUIDING_BLOCK
+  RUANG_LAYANAN
+}
+
+enum ComplaintCategory {
+  DIGITAL
+  FISIK
+  AKADEMIK
+  KOMUNIKASI
+  TATA_KELOLA
+}
+
+enum Urgency {
+  TINGGI
+  SEDANG
+  RENDAH
+}
+
+enum ComplaintStatus {
+  PROSES
+  DITANGANI
+  SELESAI
+}
+
+model Unit {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  name       String
+  shortName  String
+  type       UnitType
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  students   Student[]
+  buildings  Building[]
+  systems    DigitalSystem[]
+  complaints Complaint[]
+  surveys    SatisfactionSurvey[]
+  metrics    MonthlyMetric[]
+}
+
+model Student {
+  id              String         @id @default(cuid())
+  nim             String         @unique
+  initials        String
+  gender          Gender
+  programStudi    String
+  cohortYear      Int
+  disabilityType  DisabilityType
+  needsAssistance Boolean
+  assistanceTypes String[]
+  registeredAt    DateTime
+  unitId          String
+  unit            Unit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  createdAt       DateTime       @default(now())
+
+  @@index([unitId])
+  @@index([disabilityType])
+  @@index([registeredAt])
+}
+
+model Building {
+  id        String          @id @default(cuid())
+  name      String
+  unitId    String
+  unit      Unit            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  audits    PhysicalAudit[]
+  createdAt DateTime        @default(now())
+
+  @@index([unitId])
+}
+
+model PhysicalAudit {
+  id             String            @id @default(cuid())
+  buildingId     String
+  building       Building          @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  component      FacilityComponent
+  score          Int
+  finding        String
+  recommendation String
+  auditedAt      DateTime
+  auditor        String
+  createdAt      DateTime          @default(now())
+
+  @@index([buildingId])
+  @@index([component])
+  @@index([auditedAt])
+}
+
+model DigitalSystem {
+  id        String         @id @default(cuid())
+  name      String         @unique
+  url       String
+  category  String
+  unitId    String?
+  unit      Unit?          @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  audits    DigitalAudit[]
+  createdAt DateTime       @default(now())
+
+  @@index([unitId])
+}
+
+model DigitalAudit {
+  id               String        @id @default(cuid())
+  systemId         String
+  system           DigitalSystem @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  screenReader     Int
+  keyboard         Int
+  headingStructure Int
+  altText          Int
+  colorContrast    Int
+  overall          Int
+  findings         String
+  auditedAt        DateTime
+  auditor          String
+  createdAt        DateTime      @default(now())
+
+  @@index([systemId])
+  @@index([auditedAt])
+}
+
+model Complaint {
+  id             String             @id @default(cuid())
+  ticketCode     String             @unique
+  summary        String
+  description    String
+  category       ComplaintCategory
+  urgency        Urgency
+  status         ComplaintStatus    @default(PROSES)
+  channel        String
+  disabilityType DisabilityType?
+  unitId         String
+  unit           Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  createdAt      DateTime
+  resolvedAt     DateTime?
+  updatedAt      DateTime           @updatedAt
+  aiCategory     ComplaintCategory?
+  aiUrgency      Urgency?
+  aiConfidence   Float?
+  updates        ComplaintUpdate[]
+
+  @@index([unitId])
+  @@index([status])
+  @@index([category])
+  @@index([createdAt])
+}
+
+model ComplaintUpdate {
+  id          String          @id @default(cuid())
+  complaintId String
+  complaint   Complaint       @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  status      ComplaintStatus
+  note        String
+  actor       String
+  createdAt   DateTime        @default(now())
+
+  @@index([complaintId])
+}
+
+model SatisfactionSurvey {
+  id             String         @id @default(cuid())
+  unitId         String
+  unit           Unit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  disabilityType DisabilityType
+  fisik          Int
+  digital        Int
+  petugas        Int
+  akademik       Int
+  overall        Int
+  comment        String?
+  submittedAt    DateTime
+
+  @@index([unitId])
+  @@index([disabilityType])
+  @@index([submittedAt])
+}
+
+model MonthlyMetric {
+  id                 String   @id @default(cuid())
+  unitId             String
+  unit               Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  month              DateTime
+  serviceRequests    Int
+  onTimeServices     Int
+  assistanceSessions Int
+
+  @@unique([unitId, month])
+  @@index([month])
+}
