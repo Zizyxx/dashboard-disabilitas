@@ -8,7 +8,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      "h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#1E3A8A] disabled:cursor-not-allowed disabled:bg-slate-100",
+      "h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 transition-colors duration-150 focus:border-[#1E3A8A] disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none",
       className
     )}
     {...props}
@@ -23,7 +23,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "min-h-[88px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#1E3A8A] disabled:cursor-not-allowed disabled:bg-slate-100",
+      "min-h-[88px] w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 transition-colors duration-150 focus:border-[#1E3A8A] disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none",
       className
     )}
     {...props}
@@ -37,7 +37,7 @@ export const Label = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <label
     ref={ref}
-    className={cn("block text-xs font-semibold text-slate-700", className)}
+    className={cn("block text-xs font-medium text-slate-700", className)}
     {...props}
   />
 ));
@@ -46,7 +46,10 @@ Label.displayName = "Label";
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div
-      className={cn("animate-pulse rounded-lg bg-slate-200/80", className)}
+      className={cn(
+        "animate-pulse rounded-md bg-slate-200/80 motion-reduce:animate-none",
+        className
+      )}
       aria-hidden="true"
     />
   );

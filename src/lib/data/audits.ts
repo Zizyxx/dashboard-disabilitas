@@ -5,7 +5,11 @@ import {
   type FacilityComponentKey,
 } from "../labels";
 import { canUseDatabase, markDatabaseUnavailable, prisma } from "../prisma";
-import { getDemoDigitalAuditData, getDemoPhysicalAuditData } from "./demo-store";
+import {
+  getDemoDigitalAuditData,
+  getDemoPhysicalAuditData,
+  type AuditValidationStatus,
+} from "./demo-store";
 
 export async function getPhysicalAuditData(filters: DashboardFilters) {
   if (!(await canUseDatabase())) {
@@ -68,6 +72,9 @@ export async function getPhysicalAuditData(filters: DashboardFilters) {
     finding: string;
     recommendation: string;
     auditedAt: string;
+    validationStatus: AuditValidationStatus;
+    evidenceRef?: string;
+    validationNote?: string;
   }[] = [];
 
   for (const b of buildings) {
@@ -117,6 +124,9 @@ export async function getPhysicalAuditData(filters: DashboardFilters) {
         finding: latest.finding,
         recommendation: latest.recommendation,
         auditedAt: latest.auditedAt.toISOString(),
+        validationStatus: "TERVALIDASI",
+        evidenceRef: undefined,
+        validationNote: undefined,
       });
     }
 
@@ -200,6 +210,7 @@ export async function getDigitalAuditData(filters: DashboardFilters) {
       if (!latest) return null;
       return {
         id: s.id,
+        auditId: latest.id,
         name: s.name,
         url: s.url,
         category: s.category,
@@ -216,6 +227,9 @@ export async function getDigitalAuditData(filters: DashboardFilters) {
         findings: latest.findings,
         auditor: latest.auditor,
         auditedAt: latest.auditedAt.toISOString(),
+        validationStatus: "TERVALIDASI" as AuditValidationStatus,
+        evidenceRef: undefined as string | undefined,
+        validationNote: undefined as string | undefined,
       };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null)

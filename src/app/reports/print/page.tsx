@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { PrintTriggerButton } from "@/components/print-trigger-button";
+import { requirePageAuth } from "@/lib/auth/server";
 import { getDigitalAuditData, getPhysicalAuditData } from "@/lib/data/audits";
 import { getOverviewData } from "@/lib/data/overview";
 import { parseFilters } from "@/lib/filters";
@@ -20,6 +21,7 @@ export default async function ReportsPrintPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requirePageAuth("reports:export");
   const params = await searchParams;
   const type =
     params.type === "physical" || params.type === "digital" ? params.type : "monthly";

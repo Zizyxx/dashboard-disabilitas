@@ -2,7 +2,17 @@ import type { DashboardFilters } from "../filters";
 import { analyzeInclusiveData } from "../analytics";
 import type { AnalyzePayload } from "../analytics/types";
 import { formatMonthShort } from "../format";
-import { DISABILITY_LABELS, DISABILITY_ORDER, type DisabilityKey } from "../labels";
+import {
+  COMPLAINT_CATEGORY_LABELS,
+  COMPLAINT_CATEGORY_ORDER,
+  DISABILITY_LABELS,
+  DISABILITY_ORDER,
+  FACILITY_COMPONENT_LABELS,
+  FACILITY_COMPONENT_ORDER,
+  type ComplaintCategoryKey,
+  type DisabilityKey,
+  type FacilityComponentKey,
+} from "../labels";
 import { canUseDatabase, markDatabaseUnavailable, prisma } from "../prisma";
 import { getDemoOverviewData, getDemoUnitsList } from "./demo-store";
 import { buildAnalyzePayload } from "./insights-payload";
@@ -35,10 +45,10 @@ interface OverviewRawInputs {
   activeComplaintsCount: number;
   prevOpenCount: number;
   recentScreenReaderCount: number;
-  resolvedComplaints: { createdAt: Date; resolvedAt: Date | null }[];
+  resolvedComplaints: { createdAt: Date; resolvedAt: Date | null; category: string }[];
   monthlyMetricsCurrent: { month: Date; serviceRequests: number; onTimeServices: number }[];
   monthlyMetricsPrev: { serviceRequests: number; onTimeServices: number }[];
-  allComplaintsInPeriod: { createdAt: Date; status: string }[];
+  allComplaintsInPeriod: { createdAt: Date; status: string; category: string }[];
   analyzePayload: AnalyzePayload;
 }
 
@@ -206,6 +216,125 @@ function buildOverviewResult(filters: DashboardFilters, raw: OverviewRawInputs) 
     return { key: k, label: DISABILITY_LABELS[k], count, pct };
   });
 
+  const catCounts = new Map<ComplaintCategoryKey, number>();
+  for (const cat of COMPLAINT_CATEGORY_ORDER) catCounts.set(cat, 0);
+  for (const c of allComplaintsInPeriod) {
+    const key = c.category as ComplaintCategoryKey;
+    if (catCounts.has(key)) {
+      catCounts.set(key, (catCounts.get(key) ?? 0) + 1);
+    }
+  }
+  const complaintsByCategory = COMPLAINT_CATEGORY_ORDER.map((k) => ({
+    key: k,
+    label: COMPLAINT_CATEGORY_LABELS[k],
+    count: catCounts.get(k) ?? 0,
+  })).sort((a, b) => b.count - a.count);
+
+  const facilityStatus = FACILITY_COMPONENT_ORDER.map((comp: FacilityComponentKey) => {
+    const latestScores: number[] = [];
+    for (const b of buildings) {
+      const latestAudit = b.audits.find((a) => a.component === comp);
+      if (latestAudit) latestScores.push(latestAudit.score);
+    }
+    const totalBuildings = latestScores.length;
+    const availableBuildings = latestScores.filter((s) => s >= 70).length;
+    const coveragePct =
+      totalBuildings > 0 ? Math.round((availableBuildings / totalBuildings) * 100) : 0;
+    const avgScore =
+      totalBuildings > 0
+        ? Math.round(latestScores.reduce((sum, s) => sum + s, 0) / totalBuildings)
+        : 0;
+    const status: "ok" | "attention" =
+      coveragePct >= 60 && avgScore >= 70 ? "ok" : "attention";
+    const detail =
+      status === "ok"
+        ? `Tersedia di ${coveragePct}% gedung`
+        : `Perlu peningkatan (${coveragePct}%)`;
+
+    return {
+      key: comp,
+      label: FACILITY_COMPONENT_LABELS[comp],
+      coveragePct,
+      avgScore,
+      status,
+      detail,
+    };
+  });
+
+  const calcAvgDays = (categories?: string[]) => {
+    const subset = resolvedComplaints.filter(
+      (c) => c.resolvedAt !== null && (!categories || categories.includes(c.category))
+    );
+    if (subset.length === 0) return avgResponseDays;
+    const sumDays = subset.reduce(
+      (acc, c) =>
+        acc + Math.max(0.5, (c.resolvedAt!.getTime() - c.createdAt.getTime()) / 86400000),
+      0
+    );
+    return Number((sumDays / subset.length).toFixed(1));
+  };
+
+  const facilityRepairDays = calcAvgDays(["FISIK"]);
+  const digitalMaterialDays = calcAvgDays(["DIGITAL"]);
+  const academicAssistDays = calcAvgDays(["AKADEMIK", "KOMUNIKASI"]);
+
+  const slaMetrics: {
+    service: string;
+    targetLabel: string;
+    targetDays: number;
+    actualDays: number;
+    status: "Sesuai" | "Perlu Perhatian";
+  }[] = [
+    {
+      service: "Respons Pengaduan",
+      targetLabel: "≤ 2 hari",
+      targetDays: 2,
+      actualDays: avgResponseDays,
+      status: avgResponseDays <= 2 ? "Sesuai" : "Perlu Perhatian",
+    },
+    {
+      service: "Perbaikan Fasilitas",
+      targetLabel: "≤ 7 hari",
+      targetDays: 7,
+      actualDays: facilityRepairDays,
+      status: facilityRepairDays <= 7 ? "Sesuai" : "Perlu Perhatian",
+    },
+    {
+      service: "Akses Materi Digital",
+      targetLabel: "≤ 3 hari",
+      targetDays: 3,
+      actualDays: digitalMaterialDays,
+      status: digitalMaterialDays <= 3 ? "Sesuai" : "Perlu Perhatian",
+    },
+    {
+      service: "Pendampingan Akademik",
+      targetLabel: "≤ 5 hari",
+      targetDays: 5,
+      actualDays: academicAssistDays,
+      status: academicAssistDays <= 5 ? "Sesuai" : "Perlu Perhatian",
+    },
+  ];
+
+  const keyFindings: string[] = [];
+  if (insights.clusters[0]) {
+    keyFindings.push(
+      `Masalah dominan: ${insights.clusters[0].label.toLowerCase()} (${insights.clusters[0].count} aduan).`
+    );
+  }
+  if (insights.riskScores[0]) {
+    keyFindings.push(
+      `Unit risiko tertinggi: ${insights.riskScores[0].shortName} (skor ${insights.riskScores[0].score}, ${insights.riskScores[0].level}).`
+    );
+  }
+  const risingTrend = insights.trends.find((t) => t.rising) ?? insights.trends[0];
+  if (risingTrend) {
+    keyFindings.push(
+      risingTrend.rising
+        ? `Tren keluhan naik pada layanan ${risingTrend.label.toLowerCase()} (+${risingTrend.changePct}%).`
+        : `Tren kategori ${risingTrend.label.toLowerCase()} relatif stabil (${risingTrend.changePct}%).`
+    );
+  }
+
   return {
     kpis: {
       totalStudents,
@@ -227,6 +356,12 @@ function buildOverviewResult(filters: DashboardFilters, raw: OverviewRawInputs) 
     trendSeries,
     buildingSummary: buildingSummary.sort((a, b) => b.avgScore - a.avgScore),
     disabilityDistribution,
+    complaintsByCategory,
+    facilityStatus,
+    slaMetrics,
+    aiHighlights: {
+      keyFindings,
+    },
     unitRisks: insights.riskScores,
     topRecommendations: insights.recommendations.slice(0, 3),
     engine: insights.engine,
@@ -341,7 +476,7 @@ export async function getOverviewData(filters: DashboardFilters) {
           ...unitWhere,
           ...disWhere,
         },
-        select: { createdAt: true, resolvedAt: true },
+        select: { createdAt: true, resolvedAt: true, category: true },
       }),
       prisma.monthlyMetric.findMany({
         where: { month: { gte: filters.from, lte: filters.to }, ...unitWhere },
@@ -352,7 +487,7 @@ export async function getOverviewData(filters: DashboardFilters) {
       }),
       prisma.complaint.findMany({
         where: { createdAt: { gte: filters.from, lte: filters.to }, ...unitWhere, ...disWhere },
-        select: { createdAt: true, status: true },
+        select: { createdAt: true, status: true, category: true },
       }),
       buildAnalyzePayload(filters),
     ]);

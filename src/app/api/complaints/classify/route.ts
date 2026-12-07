@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { classifyComplaint } from "@/lib/analytics";
+import { requireApiAuth } from "@/lib/auth/server";
 import { checkRateLimit, getClientIp } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,8 @@ const classifySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiAuth(req);
+  if ("error" in auth) return auth.error;
   const ip = getClientIp(req);
   const limit = checkRateLimit(`complaints-classify:${ip}`, 60, 60_000);
   if (!limit.allowed) {

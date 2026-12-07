@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { analyzeInclusiveData } from "@/lib/analytics";
+import { requireApiAuth } from "@/lib/auth/server";
 import { getDigitalAuditData, getPhysicalAuditData } from "@/lib/data/audits";
 import { getComplaintsAndSatisfactionData } from "@/lib/data/complaints";
 import { buildAnalyzePayload } from "@/lib/data/insights-payload";
@@ -10,6 +11,7 @@ import { toXlsxBuffer, type ExcelSheetInput } from "@/lib/export/xlsx";
 import { parseFilters } from "@/lib/filters";
 import { formatDate } from "@/lib/format";
 import { DISABILITY_LABELS } from "@/lib/labels";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +29,18 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ dataset: string }> }
 ) {
+  const auth = await requireApiAuth(req, "reports:export");
+  if ("error" in auth) return auth.error;
+
+  const ip = getClientIp(req);
+  const limit = checkRateLimit(`export-get:${ip}`, 30, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan ekspor. Coba sebentar lagi." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+    );
+  }
+
   const { dataset } = await context.params;
   if (!ALLOWED_DATASETS.has(dataset)) {
     return NextResponse.json({ error: "Dataset ekspor tidak ditemukan" }, { status: 404 });

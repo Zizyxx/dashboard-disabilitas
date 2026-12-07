@@ -1,7 +1,9 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
 const NUMERIC_STRING_RE = /^-?\d+(\.\d+)?$/;
+const MAX_RATE_BUCKETS = 5000;
+const SAFE_INTERNAL_PATH_RE = /^\/[a-zA-Z0-9/_-]*(\?[a-zA-Z0-9=&_%+-]*)?$/;
 
 /**
  * Mencegah CSV/Excel Formula Injection dengan menambahkan awalan kutip tunggal
@@ -24,10 +26,12 @@ export function getClientIp(req: NextRequest): string {
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    if (first) {
+      return first.slice(0, 64).replace(/[^\w.:%-]/g, "") || "unknown";
+    }
   }
   const realIp = req.headers.get("x-real-ip")?.trim();
-  return realIp || "unknown";
+  return (realIp ? realIp.slice(0, 64).replace(/[^\w.:%-]/g, "") : "") || "unknown";
 }
 
 interface RateBucket {
@@ -38,7 +42,7 @@ const globalForRate = globalThis as unknown as {
   __rateBuckets?: Map<string, RateBucket>;
 };
 
-function getRateBuckets(): Map<string, RateBucket> {
+export function getRateBuckets(): Map<string, RateBucket> {
   if (!globalForRate.__rateBuckets) {
     globalForRate.__rateBuckets = new Map();
   }
@@ -52,21 +56,122 @@ export function checkRateLimit(
 ): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
   const buckets = getRateBuckets();
-  const bucket = buckets.get(key) ?? { timestamps: [] };
-  bucket.timestamps = bucket.timestamps.filter((t) => now - t < windowMs);
+  const existing = buckets.get(key);
+  const timestamps = existing
+    ? existing.timestamps.filter((t) => now - t < windowMs)
+    : [];
 
-  if (bucket.timestamps.length >= maxRequests) {
-    const oldest = bucket.timestamps[0] ?? now;
+  if (timestamps.length === 0 && existing) {
+    buckets.delete(key);
+  }
+
+  if (timestamps.length >= maxRequests) {
+    const oldest = timestamps[0] ?? now;
     const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
-    buckets.set(key, bucket);
+    buckets.set(key, { timestamps });
     return { allowed: false, retryAfterSec };
   }
 
-  bucket.timestamps.push(now);
-  buckets.set(key, bucket);
+  if (!buckets.has(key) && buckets.size >= MAX_RATE_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (oldestKey !== undefined) {
+      buckets.delete(oldestKey);
+    }
+  }
+
+  timestamps.push(now);
+  buckets.set(key, { timestamps });
   return { allowed: true, retryAfterSec: 0 };
 }
 
 export function resetRateLimitForTest() {
   globalForRate.__rateBuckets?.clear();
+}
+
+export function verifyCsrfOrigin(req: NextRequest): NextResponse | null {
+  const method = req.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return null;
+  }
+
+  const fetchSite = req.headers.get("sec-fetch-site")?.toLowerCase();
+  if (fetchSite === "cross-site") {
+    return NextResponse.json(
+      { error: "Permintaan lintas situs (CSRF) ditolak." },
+      { status: 403 }
+    );
+  }
+
+  const rawExpectedHost =
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("host") ||
+    req.nextUrl.host;
+  const expectedHost = rawExpectedHost.split(",")[0]?.trim().toLowerCase();
+
+  const origin = req.headers.get("origin");
+  if (origin) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      if (!expectedHost || originHost !== expectedHost) {
+        return NextResponse.json(
+          { error: "Origin permintaan tidak sesuai (CSRF ditolak)." },
+          { status: 403 }
+        );
+      }
+      return null;
+    } catch {
+      return NextResponse.json(
+        { error: "Header Origin tidak valid." },
+        { status: 403 }
+      );
+    }
+  }
+
+  const referer = req.headers.get("referer");
+  if (referer) {
+    try {
+      const refererHost = new URL(referer).host.toLowerCase();
+      if (!expectedHost || refererHost !== expectedHost) {
+        return NextResponse.json(
+          { error: "Referer permintaan tidak sesuai (CSRF ditolak)." },
+          { status: 403 }
+        );
+      }
+    } catch {
+      return NextResponse.json(
+        { error: "Header Referer tidak valid." },
+        { status: 403 }
+      );
+    }
+  }
+
+  return null;
+}
+
+export function sanitizeInternalRedirectPath(
+  raw: string | undefined | null
+): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  if (raw.length > 200) return null;
+  if (
+    !raw.startsWith("/") ||
+    raw.startsWith("//") ||
+    raw.startsWith("/\\") ||
+    raw.includes("\\") ||
+    raw.includes("://")
+  ) {
+    return null;
+  }
+  if (!SAFE_INTERNAL_PATH_RE.test(raw)) {
+    return null;
+  }
+  const pathnameOnly = raw.split("?")[0] ?? "";
+  if (
+    pathnameOnly === "/login" ||
+    pathnameOnly === "/forbidden" ||
+    pathnameOnly.startsWith("/api")
+  ) {
+    return null;
+  }
+  return raw;
 }

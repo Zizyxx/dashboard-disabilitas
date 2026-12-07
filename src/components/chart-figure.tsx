@@ -15,12 +15,14 @@ export function ChartFigure({
   summary,
   columns,
   rows,
+  compact = false,
   children,
 }: {
   title: string;
   summary: string;
   columns: ChartTableColumn[];
   rows: Record<string, string | number>[];
+  compact?: boolean;
   children: React.ReactNode;
 }) {
   const [showTable, setShowTable] = useState(false);
@@ -28,7 +30,9 @@ export function ChartFigure({
   return (
     <figure className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <figcaption className="text-sm text-slate-600">{summary}</figcaption>
+        <figcaption className={compact ? "text-xs text-slate-600" : "text-[13px] text-slate-600"}>
+          {summary}
+        </figcaption>
         <Button
           variant="outline"
           size="sm"
@@ -43,22 +47,27 @@ export function ChartFigure({
           {showTable ? (
             <>
               <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Tampilkan grafik</span>
+              <span>{compact ? "Grafik" : "Tampilkan grafik"}</span>
             </>
           ) : (
             <>
               <TableIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Tampilkan tabel data</span>
+              <span>{compact ? "Tabel" : "Tabel data"}</span>
             </>
           )}
         </Button>
       </div>
 
       {showTable ? (
-        <div className="overflow-x-auto rounded-lg border border-slate-200">
-          <table className="w-full border-collapse text-left text-sm">
+        <div
+          role="region"
+          aria-label={`Tabel data alternatif ${title}`}
+          tabIndex={0}
+          className="overflow-x-auto rounded-lg border border-slate-200 bg-white"
+        >
+          <table className="w-full border-collapse text-left text-xs">
             <caption className="sr-only">{title} — tabel data alternatif</caption>
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-700">
+            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
               <tr>
                 {columns.map((col) => (
                   <th
@@ -75,7 +84,10 @@ export function ChartFigure({
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
               {rows.map((row, idx) => (
-                <tr key={idx}>
+                <tr
+                  key={idx}
+                  className="transition-colors duration-150 hover:bg-slate-50 motion-reduce:transition-none"
+                >
                   {columns.map((col) => (
                     <td
                       key={col.key}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Sparkles } from "lucide-react";
 import {
@@ -296,6 +296,7 @@ export interface TicketRow {
   categoryLabel: string;
   urgency: UrgencyKey;
   status: ComplaintStatusKey;
+  unitCode?: string;
   unitName: string;
   disabilityLabel: string;
   ageDays: number;
@@ -313,12 +314,32 @@ export interface TicketRow {
 
 export function ComplaintManageDialog({ ticket }: { ticket: TicketRow }) {
   const router = useRouter();
+  const initialCategory =
+    (Object.entries(COMPLAINT_CATEGORY_LABELS).find(
+      ([, label]) => label === ticket.categoryLabel
+    )?.[0] as ComplaintCategoryKey | undefined) ??
+    ticket.aiCategory ??
+    "DIGITAL";
+
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<ComplaintStatusKey>(ticket.status);
+  const [category, setCategory] = useState<ComplaintCategoryKey>(initialCategory);
+  const [urgency, setUrgency] = useState<UrgencyKey>(ticket.urgency);
+  const [evidenceRef, setEvidenceRef] = useState("");
   const [note, setNote] = useState("");
   const [actor, setActor] = useState("Koordinator Layanan Inklusif");
+  const [escalate, setEscalate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setStatus(ticket.status);
+      setCategory(initialCategory);
+      setUrgency(ticket.urgency);
+      setError(null);
+    }
+  }, [open, ticket.status, ticket.urgency, initialCategory]);
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault();
@@ -328,7 +349,15 @@ export function ComplaintManageDialog({ ticket }: { ticket: TicketRow }) {
       const res = await fetch(`/api/complaints/${ticket.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, note, actor }),
+        body: JSON.stringify({
+          status,
+          note,
+          actor,
+          escalate,
+          category,
+          urgency,
+          evidenceRef: evidenceRef.trim() || undefined,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -336,6 +365,8 @@ export function ComplaintManageDialog({ ticket }: { ticket: TicketRow }) {
         return;
       }
       setNote("");
+      setEvidenceRef("");
+      setEscalate(false);
       setOpen(false);
       router.refresh();
     } catch {
@@ -380,7 +411,7 @@ export function ComplaintManageDialog({ ticket }: { ticket: TicketRow }) {
 
           <form onSubmit={handleUpdate} className="space-y-3 border-t border-slate-200 pt-3">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-700">
-              Perbarui Status Tindak Lanjut
+              Verifikasi Klasifikasi &amp; Perbarui Status Tindak Lanjut
             </p>
             {error && (
               <div
@@ -390,6 +421,38 @@ export function ComplaintManageDialog({ ticket }: { ticket: TicketRow }) {
                 {error}
               </div>
             )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor={`cat-${ticket.id}`}>Verifikasi / Koreksi Kategori</Label>
+                <select
+                  id={`cat-${ticket.id}`}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as ComplaintCategoryKey)}
+                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
+                >
+                  {COMPLAINT_CATEGORY_ORDER.map((c) => (
+                    <option key={c} value={c}>
+                      {COMPLAINT_CATEGORY_LABELS[c]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label htmlFor={`urg-${ticket.id}`}>Prioritas / Urgensi</Label>
+                <select
+                  id={`urg-${ticket.id}`}
+                  value={urgency}
+                  onChange={(e) => setUrgency(e.target.value as UrgencyKey)}
+                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
+                >
+                  {(["TINGGI", "SEDANG", "RENDAH"] as UrgencyKey[]).map((u) => (
+                    <option key={u} value={u}>
+                      {URGENCY_LABELS[u]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor={`st-${ticket.id}`}>Status Baru</Label>
@@ -418,6 +481,16 @@ export function ComplaintManageDialog({ ticket }: { ticket: TicketRow }) {
               </div>
             </div>
             <div>
+              <Label htmlFor={`ev-${ticket.id}`}>Referensi Bukti Tindak Lanjut (Opsional)</Label>
+              <Input
+                id={`ev-${ticket.id}`}
+                value={evidenceRef}
+                onChange={(e) => setEvidenceRef(e.target.value)}
+                placeholder="Contoh: BAST-FSH-2026-04 atau tautan dokumen perbaikan"
+                className="mt-1"
+              />
+            </div>
+            <div>
               <Label htmlFor={`note-${ticket.id}`}>Catatan Tindak Lanjut *</Label>
               <Textarea
                 id={`note-${ticket.id}`}
@@ -429,6 +502,22 @@ export function ComplaintManageDialog({ ticket }: { ticket: TicketRow }) {
                 className="mt-1"
               />
             </div>
+            <label
+              htmlFor={`esc-${ticket.id}`}
+              className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
+            >
+              <input
+                id={`esc-${ticket.id}`}
+                type="checkbox"
+                checked={escalate}
+                onChange={(e) => setEscalate(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 accent-[#1E3A8A]"
+              />
+              <span>
+                Eskalasi tiket ke Pengelola PLD / Pimpinan (naikkan urgensi menjadi{" "}
+                <strong className="text-[#B91C1C]">Tinggi</strong>)
+              </span>
+            </label>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Tutup

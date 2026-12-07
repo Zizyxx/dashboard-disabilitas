@@ -100,7 +100,7 @@ export function FilterBar({
             id="filter-period"
             value={currentPeriod}
             onChange={(e) => applyChange({ period: e.target.value })}
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E3A8A]"
+            className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 transition-colors duration-150 focus:border-[#1E3A8A] motion-reduce:transition-none"
           >
             {Object.entries(PERIOD_LABELS).map(([k, lbl]) => (
               <option key={k} value={k}>
@@ -122,7 +122,7 @@ export function FilterBar({
             id="filter-unit"
             value={currentUnit}
             onChange={(e) => applyChange({ unit: e.target.value })}
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E3A8A]"
+            className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 transition-colors duration-150 focus:border-[#1E3A8A] motion-reduce:transition-none"
           >
             <option value="ALL">Semua Fakultas / Unit</option>
             {units.map((u) => (
@@ -145,7 +145,7 @@ export function FilterBar({
             id="filter-disability"
             value={currentDisability}
             onChange={(e) => applyChange({ disability: e.target.value })}
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E3A8A]"
+            className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 transition-colors duration-150 focus:border-[#1E3A8A] motion-reduce:transition-none"
           >
             <option value="ALL">Semua Jenis</option>
             {DISABILITY_ORDER.map((d) => (
@@ -177,7 +177,7 @@ export function FilterBar({
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Cari tiket, gedung, prodi..."
-              className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1E3A8A]"
+              className="h-9 w-full rounded-md border border-slate-300 bg-white pl-8 pr-2.5 text-sm text-slate-900 placeholder:text-slate-500 transition-colors duration-150 focus:border-[#1E3A8A] motion-reduce:transition-none"
             />
           </div>
           <Button type="submit" variant="primary" size="md">

@@ -27,23 +27,22 @@ export function ExportButtons({
     <div className="no-print flex flex-wrap items-center gap-2">
       <a
         href={csvHref}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 motion-reduce:transition-none"
       >
         <Download className="h-3.5 w-3.5 text-[#1E3A8A]" aria-hidden="true" />
         <span>{compact ? "CSV" : "Unduh CSV"}</span>
       </a>
       <a
         href={xlsxHref}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 motion-reduce:transition-none"
       >
-        <FileSpreadsheet className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
+        <FileSpreadsheet className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />
         <span>{compact ? "Excel" : "Unduh Excel"}</span>
       </a>
       {printHref && (
         <Button
           variant="primary"
           size="sm"
-          className="h-9"
           onClick={() => window.open(printHref, "_blank", "noopener,noreferrer")}
         >
           <Printer className="h-3.5 w-3.5" aria-hidden="true" />

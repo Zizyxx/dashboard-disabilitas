@@ -43,6 +43,8 @@ interface DemoStudent {
   unitShortName: string;
 }
 
+export type AuditValidationStatus = "TERVALIDASI" | "MENUNGGU_VALIDASI" | "PERLU_REVISI";
+
 interface DemoBuilding {
   id: string;
   name: string;
@@ -58,6 +60,9 @@ interface DemoBuilding {
     recommendation: string;
     auditedAt: Date;
     auditor: string;
+    validationStatus?: AuditValidationStatus;
+    evidenceRef?: string;
+    validationNote?: string;
   }[];
 }
 
@@ -79,6 +84,9 @@ interface DemoDigitalSystem {
     findings: string;
     auditedAt: Date;
     auditor: string;
+    validationStatus?: AuditValidationStatus;
+    evidenceRef?: string;
+    validationNote?: string;
   }[];
 }
 
@@ -91,6 +99,7 @@ interface DemoComplaint {
   urgency: UrgencyKey;
   status: ComplaintStatusKey;
   channel: string;
+  reporterEmail?: string;
   disabilityType: DisabilityKey | null;
   unitId: string;
   unitCode: string;
@@ -408,6 +417,10 @@ function buildDemoStore(): DemoStore {
         createdAt: daysAgo(now, Math.max(1, ab.ageDays - 2), rand),
       });
     }
+    const reporterEmail =
+      ab.code === "PGD-1020" || ab.code === "PGD-1018" || ab.code === "PGD-1019"
+        ? "mahasiswa@uinjkt.ac.id"
+        : undefined;
     complaints.push({
       id: `comp-${ab.code}`,
       ticketCode: ab.code,
@@ -417,6 +430,7 @@ function buildDemoStore(): DemoStore {
       urgency: ai.urgency,
       status: ab.status,
       channel: pick(channels, rand),
+      reporterEmail,
       disabilityType: ab.dis,
       unitId: u.id,
       unitCode: u.code,
@@ -789,7 +803,7 @@ export function getDemoPhysicalAuditData(filters: DashboardFilters) {
   for (const c of FACILITY_COMPONENT_ORDER) compTotals.set(c, { sum: 0, prevSum: 0, count: 0 });
 
   const matrix: { building: string; unitCode: string; unitName: string; average: number; prevAverage: number; scores: Record<FacilityComponentKey, number> }[] = [];
-  const priorityFixes: { id: string; building: string; unitCode: string; unitName: string; component: FacilityComponentKey; componentLabel: string; score: number; prevScore: number; finding: string; recommendation: string; auditedAt: string }[] = [];
+  const priorityFixes: { id: string; building: string; unitCode: string; unitName: string; component: FacilityComponentKey; componentLabel: string; score: number; prevScore: number; finding: string; recommendation: string; auditedAt: string; validationStatus: AuditValidationStatus; evidenceRef?: string; validationNote?: string }[] = [];
 
   for (const b of buildings) {
     const rowScores: Record<FacilityComponentKey, number> = { RAMP: 0, LIFT: 0, TOILET: 0, GUIDING_BLOCK: 0, RUANG_LAYANAN: 0 };
@@ -821,6 +835,9 @@ export function getDemoPhysicalAuditData(filters: DashboardFilters) {
         finding: latest.finding,
         recommendation: latest.recommendation,
         auditedAt: latest.auditedAt.toISOString(),
+        validationStatus: latest.validationStatus ?? "TERVALIDASI",
+        evidenceRef: latest.evidenceRef,
+        validationNote: latest.validationNote,
       });
     }
     if (compCount > 0) {
@@ -864,6 +881,7 @@ export function getDemoDigitalAuditData(filters: DashboardFilters) {
       const prev = s.audits[1];
       return {
         id: s.id,
+        auditId: latest.id,
         name: s.name,
         url: s.url,
         category: s.category,
@@ -880,6 +898,9 @@ export function getDemoDigitalAuditData(filters: DashboardFilters) {
         findings: latest.findings,
         auditor: latest.auditor,
         auditedAt: latest.auditedAt.toISOString(),
+        validationStatus: latest.validationStatus ?? ("TERVALIDASI" as AuditValidationStatus),
+        evidenceRef: latest.evidenceRef,
+        validationNote: latest.validationNote,
       };
     })
     .sort((a, b) => a.overall - b.overall);
@@ -1008,6 +1029,8 @@ export function createDemoComplaint(input: {
   urgency?: UrgencyKey;
   disabilityType?: DisabilityKey | null;
   channel: string;
+  reporterEmail?: string;
+  actorName?: string;
 }) {
   const store = getDemoStore();
   const unit = store.units.find((u) => u.code === input.unitCode);
@@ -1030,6 +1053,7 @@ export function createDemoComplaint(input: {
     urgency: input.urgency ?? ai.urgency,
     status: "PROSES",
     channel: input.channel,
+    reporterEmail: input.reporterEmail,
     disabilityType: input.disabilityType ?? null,
     unitId: unit.id,
     unitCode: unit.code,
@@ -1044,25 +1068,118 @@ export function createDemoComplaint(input: {
         id: `upd-${ticketCode}-1`,
         status: "PROSES",
         note: `Tiket dibuat melalui ${input.channel}. Klasifikasi AI: ${ai.category} (${Math.round(ai.confidence * 100)}%).`,
-        actor: "Operator Layanan Inklusif",
+        actor: input.actorName ?? "Operator Layanan Inklusif",
         createdAt: now,
       },
     ],
   };
 
   store.complaints.unshift(created);
+  const { reporterEmail: _omitted, ...safeCreated } = created;
+  void _omitted;
   return {
     ticket: {
-      ...created,
+      ...safeCreated,
       unit: { code: unit.code, shortName: unit.shortName },
     },
     aiSuggestion: ai,
   };
 }
 
+export function getDemoComplaintMeta(id: string) {
+  const store = getDemoStore();
+  return store.complaints.find((c) => c.id === id) ?? null;
+}
+
+export function getDemoComplaintsByReporter(reporterEmail: string) {
+  const store = getDemoStore();
+  const now = new Date();
+  return store.complaints
+    .filter((c) => c.reporterEmail === reporterEmail)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .map((c) => ({
+      id: c.id,
+      ticketCode: c.ticketCode,
+      summary: c.summary,
+      description: c.description,
+      category: c.category,
+      categoryLabel: COMPLAINT_CATEGORY_LABELS[c.category],
+      urgency: c.urgency,
+      urgencyLabel: URGENCY_LABELS[c.urgency],
+      status: c.status,
+      statusLabel: COMPLAINT_STATUS_LABELS[c.status],
+      channel: c.channel,
+      unitCode: c.unitCode,
+      unitName: c.unitShortName,
+      disabilityType: c.disabilityType,
+      disabilityLabel: c.disabilityType ? DISABILITY_LABELS[c.disabilityType] : "Umum",
+      ageDays:
+        c.status === "SELESAI" && c.resolvedAt
+          ? Math.max(1, Math.round((c.resolvedAt.getTime() - c.createdAt.getTime()) / 86400000))
+          : formatAgeDays(c.createdAt, now),
+      aiCategory: c.aiCategory,
+      aiUrgency: c.aiUrgency,
+      aiConfidence: c.aiConfidence,
+      createdAt: c.createdAt.toISOString(),
+      resolvedAt: c.resolvedAt ? c.resolvedAt.toISOString() : null,
+      updates: c.updates.map((u) => ({
+        id: u.id,
+        status: u.status,
+        note: u.note,
+        actor: u.actor,
+        createdAt: u.createdAt.toISOString(),
+      })),
+    }));
+}
+
+export function createDemoSurvey(input: {
+  unitCode: string;
+  disabilityType: DisabilityKey;
+  fisik: number;
+  digital: number;
+  petugas: number;
+  akademik: number;
+  comment?: string;
+}) {
+  const store = getDemoStore();
+  const unit = store.units.find((u) => u.code === input.unitCode);
+  if (!unit) return null;
+
+  const overall = Math.round(
+    (input.fisik + input.digital + input.petugas + input.akademik) / 4
+  );
+  const created: DemoSurvey = {
+    id: `srv-live-${Date.now()}`,
+    unitCode: unit.code,
+    unitShortName: unit.shortName,
+    disabilityType: input.disabilityType,
+    fisik: input.fisik,
+    digital: input.digital,
+    petugas: input.petugas,
+    akademik: input.akademik,
+    overall,
+    comment: input.comment?.trim() ? input.comment.trim() : null,
+    submittedAt: new Date(),
+  };
+
+  store.surveys.unshift(created);
+  return {
+    ...created,
+    submittedAt: created.submittedAt.toISOString(),
+  };
+}
+
 export function updateDemoComplaint(
   id: string,
-  input: { status: ComplaintStatusKey; note: string; actor: string }
+  input: {
+    status: ComplaintStatusKey;
+    note: string;
+    actor: string;
+    escalate?: boolean;
+    category?: ComplaintCategoryKey;
+    urgency?: UrgencyKey;
+    evidenceRef?: string;
+  }
 ) {
   const store = getDemoStore();
   const target = store.complaints.find((c) => c.id === id);
@@ -1071,18 +1188,193 @@ export function updateDemoComplaint(
   const now = new Date();
   target.status = input.status;
   target.resolvedAt = input.status === "SELESAI" ? now : null;
+  if (input.category) {
+    target.category = input.category;
+  }
+  if (input.urgency) {
+    target.urgency = input.urgency;
+  }
+  if (input.escalate) {
+    target.urgency = "TINGGI";
+  }
+  const cleanEvidence = input.evidenceRef?.trim();
+  const parts: string[] = [];
+  if (input.escalate) parts.push("[ESKALASI]");
+  parts.push(input.note.trim());
+  if (cleanEvidence) parts.push(`[Bukti Tindak Lanjut: ${cleanEvidence}]`);
+  const cleanNote = parts.join(" ");
+
   target.updates.unshift({
     id: `upd-${target.ticketCode}-${target.updates.length + 1}`,
     status: input.status,
-    note: input.note.trim(),
+    note: cleanNote,
     actor: input.actor.trim(),
     createdAt: now,
   });
 
+  const { reporterEmail: _omitted, ...safeTarget } = target;
+  void _omitted;
   return {
-    ...target,
+    ...safeTarget,
     unit: { code: target.unitCode, shortName: target.unitShortName },
   };
+}
+
+export function getDemoBuildingsList() {
+  const store = getDemoStore();
+  return store.buildings.map((b) => ({
+    id: b.id,
+    name: b.name,
+    unitCode: b.unitCode,
+    unitName: b.unitShortName,
+  }));
+}
+
+export function getDemoDigitalSystemsList() {
+  const store = getDemoStore();
+  return store.systems.map((s) => ({
+    id: s.id,
+    name: s.name,
+    url: s.url,
+    category: s.category,
+    unitCode: s.unitCode,
+    unitName: s.unitShortName,
+  }));
+}
+
+export function createDemoPhysicalAudit(input: {
+  buildingId: string;
+  component: FacilityComponentKey;
+  score: number;
+  finding: string;
+  recommendation: string;
+  auditor: string;
+  validationStatus?: AuditValidationStatus;
+  evidenceRef?: string;
+}) {
+  const store = getDemoStore();
+  const building = store.buildings.find((b) => b.id === input.buildingId);
+  if (!building) return null;
+
+  const audit = {
+    id: `pa-live-${Date.now()}`,
+    component: input.component,
+    score: input.score,
+    finding: input.finding.trim(),
+    recommendation: input.recommendation.trim(),
+    auditedAt: new Date(),
+    auditor: input.auditor.trim(),
+    validationStatus: input.validationStatus ?? ("TERVALIDASI" as AuditValidationStatus),
+    evidenceRef: input.evidenceRef?.trim() || undefined,
+  };
+  building.audits.unshift(audit);
+
+  return {
+    ...audit,
+    building: building.name,
+    unitCode: building.unitCode,
+    unitName: building.unitShortName,
+    auditedAt: audit.auditedAt.toISOString(),
+  };
+}
+
+export function createDemoDigitalAudit(input: {
+  systemId: string;
+  screenReader: number;
+  keyboard: number;
+  headingStructure: number;
+  altText: number;
+  colorContrast: number;
+  findings: string;
+  auditor: string;
+  updatedUrl?: string;
+  validationStatus?: AuditValidationStatus;
+  evidenceRef?: string;
+}) {
+  const store = getDemoStore();
+  const sys = store.systems.find((s) => s.id === input.systemId);
+  if (!sys) return null;
+
+  if (input.updatedUrl && input.updatedUrl.trim()) {
+    sys.url = input.updatedUrl.trim();
+  }
+
+  const overall = Math.round(
+    (input.screenReader +
+      input.keyboard +
+      input.headingStructure +
+      input.altText +
+      input.colorContrast) /
+      5
+  );
+  const audit = {
+    id: `da-live-${Date.now()}`,
+    screenReader: input.screenReader,
+    keyboard: input.keyboard,
+    headingStructure: input.headingStructure,
+    altText: input.altText,
+    colorContrast: input.colorContrast,
+    overall,
+    findings: input.findings.trim(),
+    auditedAt: new Date(),
+    auditor: input.auditor.trim(),
+    validationStatus: input.validationStatus ?? ("TERVALIDASI" as AuditValidationStatus),
+    evidenceRef: input.evidenceRef?.trim() || undefined,
+  };
+  sys.audits.unshift(audit);
+
+  return {
+    ...audit,
+    systemName: sys.name,
+    unitCode: sys.unitCode,
+    unitName: sys.unitShortName,
+    auditedAt: audit.auditedAt.toISOString(),
+  };
+}
+
+export function validateDemoAudit(input: {
+  type: "physical" | "digital";
+  auditId: string;
+  status: "TERVALIDASI" | "PERLU_REVISI";
+  note: string;
+  actor: string;
+}) {
+  const store = getDemoStore();
+  if (input.type === "physical") {
+    for (const b of store.buildings) {
+      const target = b.audits.find((a) => a.id === input.auditId);
+      if (target) {
+        target.validationStatus = input.status;
+        target.validationNote = `${input.note.trim()} — ${input.actor}`;
+        return {
+          id: target.id,
+          type: "physical" as const,
+          label: `${b.name} (${FACILITY_COMPONENT_LABELS[target.component]})`,
+          unitCode: b.unitCode,
+          validationStatus: target.validationStatus,
+          validationNote: target.validationNote,
+        };
+      }
+    }
+    return null;
+  }
+
+  for (const s of store.systems) {
+    const target = s.audits.find((a) => a.id === input.auditId);
+    if (target) {
+      target.validationStatus = input.status;
+      target.validationNote = `${input.note.trim()} — ${input.actor}`;
+      return {
+        id: target.id,
+        type: "digital" as const,
+        label: s.name,
+        unitCode: s.unitCode,
+        validationStatus: target.validationStatus,
+        validationNote: target.validationNote,
+      };
+    }
+  }
+  return null;
 }
 
 export function getDemoUnitsList() {

@@ -11,7 +11,10 @@ import {
   type UrgencyKey,
 } from "../labels";
 import { canUseDatabase, markDatabaseUnavailable, prisma } from "../prisma";
-import { getDemoComplaintsAndSatisfactionData } from "./demo-store";
+import {
+  getDemoComplaintsAndSatisfactionData,
+  getDemoComplaintsByReporter,
+} from "./demo-store";
 
 export async function getComplaintsAndSatisfactionData(filters: DashboardFilters) {
   if (!(await canUseDatabase())) {
@@ -161,5 +164,72 @@ export async function getComplaintsAndSatisfactionData(filters: DashboardFilters
   } catch {
     markDatabaseUnavailable();
     return getDemoComplaintsAndSatisfactionData(filters);
+  }
+}
+
+export async function getComplaintsByReporter(
+  reporterEmail: string,
+  actorName: string
+) {
+  if (!(await canUseDatabase())) {
+    return getDemoComplaintsByReporter(reporterEmail);
+  }
+
+  try {
+    const now = new Date();
+    const rows = await prisma.complaint.findMany({
+      where: {
+        updates: { some: { actor: actorName } },
+      },
+      include: {
+        unit: { select: { code: true, shortName: true } },
+        updates: { orderBy: { createdAt: "desc" } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return rows.map((c) => ({
+      id: c.id,
+      ticketCode: c.ticketCode,
+      summary: c.summary,
+      description: c.description,
+      category: c.category as ComplaintCategoryKey,
+      categoryLabel: COMPLAINT_CATEGORY_LABELS[c.category as ComplaintCategoryKey],
+      urgency: c.urgency as UrgencyKey,
+      urgencyLabel: URGENCY_LABELS[c.urgency as UrgencyKey],
+      status: c.status as ComplaintStatusKey,
+      statusLabel: COMPLAINT_STATUS_LABELS[c.status as ComplaintStatusKey],
+      channel: c.channel,
+      unitCode: c.unit.code,
+      unitName: c.unit.shortName,
+      disabilityType: c.disabilityType as DisabilityKey | null,
+      disabilityLabel: c.disabilityType
+        ? DISABILITY_LABELS[c.disabilityType as DisabilityKey]
+        : "Umum",
+      ageDays:
+        c.status === "SELESAI" && c.resolvedAt
+          ? Math.max(
+              1,
+              Math.round(
+                (c.resolvedAt.getTime() - c.createdAt.getTime()) / 86400000
+              )
+            )
+          : formatAgeDays(c.createdAt, now),
+      aiCategory: c.aiCategory as ComplaintCategoryKey | null,
+      aiUrgency: c.aiUrgency as UrgencyKey | null,
+      aiConfidence: c.aiConfidence,
+      createdAt: c.createdAt.toISOString(),
+      resolvedAt: c.resolvedAt ? c.resolvedAt.toISOString() : null,
+      updates: c.updates.map((u) => ({
+        id: u.id,
+        status: u.status as ComplaintStatusKey,
+        note: u.note,
+        actor: u.actor,
+        createdAt: u.createdAt.toISOString(),
+      })),
+    }));
+  } catch {
+    markDatabaseUnavailable();
+    return getDemoComplaintsByReporter(reporterEmail);
   }
 }

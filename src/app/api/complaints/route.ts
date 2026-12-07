@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { classifyComplaint } from "@/lib/analytics";
-import { getComplaintsAndSatisfactionData } from "@/lib/data/complaints";
+import { hasPermission } from "@/lib/auth/rbac";
+import { requireApiAuth } from "@/lib/auth/server";
+import {
+  getComplaintsAndSatisfactionData,
+  getComplaintsByReporter,
+} from "@/lib/data/complaints";
 import { createDemoComplaint } from "@/lib/data/demo-store";
+import { createNotification } from "@/lib/data/portal-store";
 import { parseFilters } from "@/lib/filters";
 import { canUseDatabase, prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp } from "@/lib/security";
@@ -23,16 +29,35 @@ const createComplaintSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
-  const filters = parseFilters(req.nextUrl.searchParams);
-  const data = await getComplaintsAndSatisfactionData(filters);
+  const auth = await requireApiAuth(req);
+  if ("error" in auth) return auth.error;
+
+  const { session } = auth;
+  if (hasPermission(session.role, "complaints:view")) {
+    const filters = parseFilters(req.nextUrl.searchParams);
+    const data = await getComplaintsAndSatisfactionData(filters);
+    return NextResponse.json({
+      statusCounts: data.statusCounts,
+      totalTickets: data.totalTickets,
+      tickets: data.tickets,
+    });
+  }
+
+  if (!hasPermission(session.role, "portal:access")) {
+    return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
+  }
+
+  const tickets = await getComplaintsByReporter(session.email, session.name);
   return NextResponse.json({
-    statusCounts: data.statusCounts,
-    totalTickets: data.totalTickets,
-    tickets: data.tickets,
+    totalTickets: tickets.length,
+    tickets,
   });
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiAuth(req, "complaint:create");
+  if ("error" in auth) return auth.error;
+
   const ip = getClientIp(req);
   const limit = checkRateLimit(`complaints-post:${ip}`, 30, 60_000);
   if (!limit.allowed) {
@@ -59,10 +84,20 @@ export async function POST(req: NextRequest) {
 
   const input = parsed.data;
   if (!(await canUseDatabase())) {
-    const demoRes = createDemoComplaint(input);
+    const demoRes = createDemoComplaint({
+      ...input,
+      reporterEmail: auth.session.email,
+      actorName: auth.session.name,
+    });
     if (!demoRes) {
       return NextResponse.json({ error: "Unit/Fakultas tidak ditemukan" }, { status: 404 });
     }
+    createNotification({
+      recipientRole: "PENGELOLA",
+      title: `Pengaduan Baru (${demoRes.ticket.ticketCode})`,
+      message: `${auth.session.name} melaporkan "${demoRes.ticket.summary}" untuk unit ${demoRes.ticket.unitCode}.`,
+      linkHref: "/complaints",
+    });
     return NextResponse.json(demoRes, { status: 201 });
   }
 
@@ -102,7 +137,7 @@ export async function POST(req: NextRequest) {
           create: {
             status: "PROSES",
             note: `Tiket dibuat melalui ${input.channel}. Klasifikasi AI: ${ai.category} (${Math.round(ai.confidence * 100)}%).`,
-            actor: "Operator Layanan Inklusif",
+            actor: auth.session.name,
             createdAt: now,
           },
         },

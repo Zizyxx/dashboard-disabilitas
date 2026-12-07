@@ -1,41 +1,68 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Inter:wght@400;500;600&display=swap");
 @import "tailwindcss";
 
 :root {
-  --font-heading: "Plus Jakarta Sans";
+  --font-heading: "Bricolage Grotesque";
   --font-body: "Inter";
-  --bg-page: #ffffff;
-  --bg-surface: #ffffff;
-  --bg-subtle: #fafafa;
-  --text-primary: #0f172a;
-  --text-muted: #475569;
-  --border-subtle: #e2e8f0;
+
+  /* Tier 2 semantic surface elevation (Geist/Linear model: lightness, not shadows) */
+  --surface-page: #f8fafc;
+  --surface-sidebar: #f1f5f9;
+  --surface-card: #ffffff;
+  --surface-inset: #f1f5f9;
+  --surface-overlay: #ffffff;
+
+  --border-default: #e2e8f0;
+  --border-muted: #f1f5f9;
   --border-strong: #cbd5e1;
-  --brand: #1e3a8a;
-  --brand-hover: #172554;
+
+  --text-primary: #0f172a;
+  --text-body: #334155;
+  --text-muted: #475569;
+
+  /* Institutional civic blue — OVERRIDE: #0F766E -> #1E3A8A [brand: user specification "#1E3A8A"] */
+  --accent-default: #1e3a8a;
+  --accent-hover: #172554;
+  --accent-subtle: #eff6ff;
+  --accent-muted: #dbeafe;
+
+  /* Semantic status only — never decorative (all WCAG AA+ on light surfaces) */
   --danger: #dc2626;
-  --warning: #d97706;
-  --success: #15803d;
+  --danger-text: #b91c1c;
+  --danger-bg: #fef2f2;
+  --warning: #b45309;
+  --warning-text: #92400e;
+  --warning-bg: #fffbeb;
+  --success: #047857;
+  --success-text: #065f46;
+  --success-bg: #ecfdf5;
+
+  /* Legacy aliases kept for compatibility */
+  --bg-page: var(--surface-page);
+  --bg-surface: var(--surface-card);
+  --bg-subtle: var(--surface-inset);
+  --border-subtle: var(--border-default);
+  --brand: var(--accent-default);
+  --brand-hover: var(--accent-hover);
 }
 
 @theme inline {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-heading), var(--font-body), ui-sans-serif, sans-serif;
-  --color-brand: var(--brand);
-  --color-surface: var(--bg-surface);
-  --color-page: var(--bg-page);
+  --color-brand: var(--accent-default);
+  --color-surface: var(--surface-card);
+  --color-page: var(--surface-page);
 }
 
 html {
   font-size: 16px;
-  scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--bg-page);
+  background-color: var(--surface-page);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  line-height: 1.6;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -54,7 +81,7 @@ table {
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--accent-default);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -68,14 +95,16 @@ html.focus-strong *:focus-visible {
 
 /* Mode Kontras Tinggi */
 html.hc {
-  --bg-page: #ffffff;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f8fafc;
+  --surface-page: #ffffff;
+  --surface-sidebar: #ffffff;
+  --surface-card: #ffffff;
+  --surface-inset: #f8fafc;
   --text-primary: #000000;
+  --text-body: #0f172a;
   --text-muted: #0f172a;
-  --border-subtle: #0f172a;
+  --border-default: #0f172a;
   --border-strong: #000000;
-  --brand: #0f256e;
+  --accent-default: #0f256e;
 }
 
 html.hc body {
@@ -92,7 +121,18 @@ html.hc [data-card="surface"] {
   border-color: #0f172a !important;
 }
 
-/* Mode Kurangi Animasi */
+/* Mode Kurangi Animasi (sistem maupun preferensi pengguna) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 html.reduce-motion *,
 html.reduce-motion *::before,
 html.reduce-motion *::after {
@@ -108,7 +148,7 @@ html.reduce-motion *::after {
   left: -9999px;
   top: 0;
   z-index: 100;
-  background: #1e3a8a;
+  background: var(--accent-default);
   color: #ffffff;
   padding: 0.75rem 1.25rem;
   font-weight: 600;
@@ -135,6 +175,13 @@ html.reduce-motion *::after {
 
   .no-print {
     display: none !important;
+  }
+
+  .dashboard-shell {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
   }
 
   .print-avoid-break {
