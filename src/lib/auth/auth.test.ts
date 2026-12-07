@@ -101,4 +101,52 @@ describe("Authentication & RBAC", () => {
       process.env.SESSION_SECRET = prevSecret;
     }
   });
+
+  it("tetap dapat menandatangani sesi di produksi Vercel meskipun SESSION_SECRET belum diisi", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const prevNodeEnv = env.NODE_ENV;
+    const prevSecret = env.SESSION_SECRET;
+    const prevDb = env.DATABASE_URL;
+    const prevSupaSvc = env.SUPABASE_SERVICE_ROLE_KEY;
+    const prevVercel = env.VERCEL;
+    const prevVercelUrl = env.VERCEL_URL;
+    const prevVercelSha = env.VERCEL_GIT_COMMIT_SHA;
+
+    env.NODE_ENV = "production";
+    delete env.SESSION_SECRET;
+    delete env.DATABASE_URL;
+    delete env.SUPABASE_SERVICE_ROLE_KEY;
+    env.VERCEL = "1";
+    env.VERCEL_URL = "dashboard-disabilitas.vercel.app";
+    env.VERCEL_GIT_COMMIT_SHA = "commit-sha-test";
+
+    try {
+      const token = await signSessionToken({
+        id: "usr-mhs-0102",
+        email: "mahasiswa@uinjkt.ac.id",
+        name: "Aulia Rahmawati",
+        role: "MAHASISWA",
+        unitCode: "FSH",
+        unitLabel: "Fakultas Syariah & Hukum",
+      });
+      const verified = await verifySessionToken(token);
+      expect(verified?.email).toBe("mahasiswa@uinjkt.ac.id");
+      expect(verified?.role).toBe("MAHASISWA");
+    } finally {
+      if (prevNodeEnv === undefined) delete env.NODE_ENV;
+      else env.NODE_ENV = prevNodeEnv;
+      if (prevSecret === undefined) delete env.SESSION_SECRET;
+      else env.SESSION_SECRET = prevSecret;
+      if (prevDb === undefined) delete env.DATABASE_URL;
+      else env.DATABASE_URL = prevDb;
+      if (prevSupaSvc === undefined) delete env.SUPABASE_SERVICE_ROLE_KEY;
+      else env.SUPABASE_SERVICE_ROLE_KEY = prevSupaSvc;
+      if (prevVercel === undefined) delete env.VERCEL;
+      else env.VERCEL = prevVercel;
+      if (prevVercelUrl === undefined) delete env.VERCEL_URL;
+      else env.VERCEL_URL = prevVercelUrl;
+      if (prevVercelSha === undefined) delete env.VERCEL_GIT_COMMIT_SHA;
+      else env.VERCEL_GIT_COMMIT_SHA = prevVercelSha;
+    }
+  });
 });

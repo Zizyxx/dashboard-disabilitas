@@ -47,12 +47,28 @@ export function LoginForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: targetEmail, password: targetPassword }),
       });
-      const json = await res.json();
+      let json: {
+        error?: string;
+        redirectTo?: string;
+        user?: { role?: UserRole };
+      } = {};
+      try {
+        json = (await res.json()) as typeof json;
+      } catch {
+        // Respons non-JSON (misalnya HTTP 500/502 dari gateway)
+      }
       if (!res.ok) {
-        setError(json.error ?? "Gagal masuk. Periksa kembali email dan kata sandi.");
+        setError(
+          json.error ??
+            `Gagal masuk (HTTP ${res.status}). Periksa kembali email dan kata sandi.`
+        );
         return;
       }
-      const userRole = json.user.role as UserRole;
+      const userRole = json.user?.role;
+      if (!userRole) {
+        setError("Respons autentikasi tidak lengkap. Silakan coba lagi.");
+        return;
+      }
       const roleHome = json.redirectTo ?? ROLE_HOME_PATH[userRole] ?? "/";
       const safeNext = sanitizeInternalRedirectPath(nextPath);
       const nextPathname = safeNext ? safeNext.split("?")[0] ?? "" : "";

@@ -61,7 +61,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const token = await signSessionToken(user);
+  let token: string;
+  try {
+    token = await signSessionToken(user);
+  } catch (err) {
+    console.error("[POST /api/auth/login] signSessionToken failed:", err);
+    return NextResponse.json(
+      { error: "Konfigurasi sesi server belum siap. Hubungi administrator sistem." },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
   const isHttps =
     req.nextUrl.protocol === "https:" ||
     req.headers.get("x-forwarded-proto") === "https";

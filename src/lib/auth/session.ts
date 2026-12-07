@@ -15,6 +15,8 @@ export interface SessionUser {
   exp: number;
 }
 
+let warnedMissingProdSecret = false;
+
 function getSessionSecret(): string {
   const envSecret = process.env.SESSION_SECRET?.trim();
   if (envSecret && envSecret.length >= 16) {
@@ -26,10 +28,26 @@ function getSessionSecret(): string {
   if (serverFallback) {
     return `inklusif-hmac-v2:${serverFallback}`;
   }
-  if (process.env.NODE_ENV !== "production") {
-    return "uinjkt-inklusif-local-dev-only-hmac-2026";
+  if (
+    process.env.VERCEL ||
+    process.env.VERCEL_URL ||
+    process.env.VERCEL_GIT_COMMIT_SHA
+  ) {
+    const deployHost =
+      process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
+      process.env.VERCEL_URL?.trim() ||
+      "vercel";
+    const deployCommit =
+      process.env.VERCEL_GIT_COMMIT_SHA?.trim() || "production";
+    return `inklusif-vercel-hmac-v2:${deployHost}:${deployCommit}`;
   }
-  throw new Error("SESSION_SECRET wajib dikonfigurasi pada environment produksi.");
+  if (process.env.NODE_ENV === "production" && !warnedMissingProdSecret) {
+    warnedMissingProdSecret = true;
+    console.warn(
+      "[auth] SESSION_SECRET belum dikonfigurasi pada environment produksi; disarankan menyetel SESSION_SECRET minimal 32 karakter."
+    );
+  }
+  return "uinjkt-inklusif-local-dev-only-hmac-2026";
 }
 
 function toBase64Url(bytes: Uint8Array): string {

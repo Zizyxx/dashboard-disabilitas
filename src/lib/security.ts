@@ -102,17 +102,21 @@ export function verifyCsrfOrigin(req: NextRequest): NextResponse | null {
     );
   }
 
-  const rawExpectedHost =
-    req.headers.get("x-forwarded-host") ||
-    req.headers.get("host") ||
-    req.nextUrl.host;
-  const expectedHost = rawExpectedHost.split(",")[0]?.trim().toLowerCase();
+  const allowedHosts = new Set(
+    [
+      req.headers.get("x-forwarded-host")?.split(",")[0],
+      req.headers.get("host")?.split(",")[0],
+      req.nextUrl.host,
+    ]
+      .map((h) => h?.trim().toLowerCase())
+      .filter((h): h is string => Boolean(h))
+  );
 
   const origin = req.headers.get("origin");
   if (origin) {
     try {
       const originHost = new URL(origin).host.toLowerCase();
-      if (!expectedHost || originHost !== expectedHost) {
+      if (allowedHosts.size === 0 || !allowedHosts.has(originHost)) {
         return NextResponse.json(
           { error: "Origin permintaan tidak sesuai (CSRF ditolak)." },
           { status: 403 }
@@ -131,7 +135,7 @@ export function verifyCsrfOrigin(req: NextRequest): NextResponse | null {
   if (referer) {
     try {
       const refererHost = new URL(referer).host.toLowerCase();
-      if (!expectedHost || refererHost !== expectedHost) {
+      if (allowedHosts.size === 0 || !allowedHosts.has(refererHost)) {
         return NextResponse.json(
           { error: "Referer permintaan tidak sesuai (CSRF ditolak)." },
           { status: 403 }
