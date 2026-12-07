@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { PrintTriggerButton } from "@/components/print-trigger-button";
@@ -55,18 +56,28 @@ export default async function ReportsPrintPage({
       </div>
 
       {/* Kop Dokumen Resmi */}
-      <header className="border-b-2 border-[#1E3A8A] pb-4">
-        <p className="text-xs font-bold uppercase tracking-wider text-[#1E3A8A]">
-          UIN Syarif Hidayatullah Jakarta • Sistem Monitoring Layanan Inklusif
-        </p>
-        <h1 className="mt-1 font-heading text-2xl font-extrabold text-slate-900">
-          {title}
-        </h1>
-        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600">
-          <span>Periode: {PERIOD_LABELS[filters.period]}</span>
-          <span>Unit: {filters.unit ?? "Semua Fakultas & Unit"}</span>
-          <span>Tanggal Cetak: {nowStr}</span>
-          <span>Status Data: Simulasi Penelitian</span>
+      <header className="flex items-start gap-3.5 border-b-2 border-[#1E3A8A] pb-4">
+        <Image
+          src="/uin-logo.png"
+          alt="Logo UIN Syarif Hidayatullah Jakarta"
+          width={44}
+          height={44}
+          className="mt-0.5 h-11 w-11 shrink-0 object-contain"
+          priority
+        />
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#1E3A8A]">
+            UIN Syarif Hidayatullah Jakarta • Sistem Monitoring Layanan Inklusif
+          </p>
+          <h1 className="mt-1 font-heading text-2xl font-extrabold text-slate-900">
+            {title}
+          </h1>
+          <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600">
+            <span>Periode: {PERIOD_LABELS[filters.period]}</span>
+            <span>Unit: {filters.unit ?? "Semua Fakultas & Unit"}</span>
+            <span>Tanggal Cetak: {nowStr}</span>
+            <span>Status Data: Simulasi Penelitian</span>
+          </div>
         </div>
       </header>
 

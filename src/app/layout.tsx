@@ -6,6 +6,11 @@ export const metadata: Metadata = {
   title: "Dashboard Tata Kelola Layanan Inklusif | UIN Syarif Hidayatullah Jakarta",
   description:
     "Sistem monitoring kinerja layanan inklusif berbasis AI bagi mahasiswa penyandang disabilitas di lingkungan UIN Syarif Hidayatullah Jakarta.",
+  icons: {
+    icon: "/uin-logo.png",
+    shortcut: "/uin-logo.png",
+    apple: "/uin-logo.png",
+  },
 };
 
 export default function RootLayout({

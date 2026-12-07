@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -240,12 +241,14 @@ function DashboardShellInner({
             )}
             title="Dashboard Tata Kelola Layanan Inklusif — UIN Jakarta"
           >
-            <span
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#1E3A8A] font-heading text-[11px] font-bold tracking-tight text-white"
-              aria-hidden="true"
-            >
-              UIN
-            </span>
+            <Image
+              src="/uin-logo.png"
+              alt="Logo UIN Syarif Hidayatullah Jakarta"
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 object-contain"
+              priority
+            />
             {!railMode && (
               <div className="min-w-0">
                 <p className="truncate font-heading text-[13px] font-semibold leading-tight text-slate-950">

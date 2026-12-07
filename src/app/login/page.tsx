@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Accessibility } from "lucide-react";
 import { LoginForm } from "@/components/login-form";
 import { PUBLIC_DEMO_ACCOUNTS } from "@/lib/auth/users";
@@ -17,12 +18,14 @@ export default async function LoginPage({
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <span
-              className="flex h-7 w-7 items-center justify-center rounded-md bg-[#1E3A8A] font-heading text-[11px] font-bold text-white"
-              aria-hidden="true"
-            >
-              UIN
-            </span>
+            <Image
+              src="/uin-logo.png"
+              alt="Logo UIN Syarif Hidayatullah Jakarta"
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 object-contain"
+              priority
+            />
             <div>
               <p className="font-heading text-[13px] font-semibold leading-tight text-slate-950">
                 Dashboard Tata Kelola Layanan Inklusif
