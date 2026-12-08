@@ -156,7 +156,7 @@ export function DosenSupportView({
 
       <Panel>
         <PanelHeader
-          title="Panduan Pembelajaran Inklusif (Dosen &amp; PLD)"
+          title="Panduan Pembelajaran Inklusif (Dosen & PLD)"
           description="Acuan penyesuaian perkuliahan yang dapat diterapkan mandiri maupun bersama tim PLD."
           icon={<BookOpenCheck className="h-4 w-4" />}
         />

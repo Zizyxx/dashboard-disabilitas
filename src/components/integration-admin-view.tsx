@@ -123,7 +123,7 @@ export function IntegrationAdminView({
         {/* Status Konektor Eksternal */}
         <Panel className="lg:col-span-7">
           <PanelHeader
-            title="Status Konektor &amp; Validasi Integrasi"
+            title="Status Konektor & Validasi Integrasi"
             description="Sesuai Sequence Diagram Integrasi Data: cek otorisasi, deteksi anomali, normalisasi, dan persetujuan dataset ke KPI."
             icon={<Database className="h-4 w-4" />}
           />

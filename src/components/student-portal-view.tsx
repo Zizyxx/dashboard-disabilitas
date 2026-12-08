@@ -1216,7 +1216,7 @@ export function StudentPortalView({
         <TabsContent value="profile">
           <Panel>
             <PanelHeader
-              title="Profil Disabilitas &amp; Preferensi Aksesibilitas"
+              title="Profil Disabilitas & Preferensi Aksesibilitas"
               description="Sesuai ProfilDisabilitas.perbaruiProfil(): perbarui ragam kebutuhan dan preferensi alat bantu Anda."
               icon={<UserCheck className="h-4 w-4" />}
               actions={
@@ -1306,7 +1306,7 @@ export function StudentPortalView({
 
               <Button type="submit" variant="primary" disabled={profBusy}>
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{profBusy ? "Menyimpan..." : "Simpan &amp; Ajukan Verifikasi"}</span>
+                <span>{profBusy ? "Menyimpan..." : "Simpan & Ajukan Verifikasi"}</span>
               </Button>
             </form>
           </Panel>

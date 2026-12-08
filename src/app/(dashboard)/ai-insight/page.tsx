@@ -107,7 +107,7 @@ export default async function AiInsightPage({
         <TabsContent value="decisions">
           <Panel>
             <PanelHeader
-              title="Keputusan Perbaikan &amp; Pemantauan Pelaksanaan"
+              title="Keputusan Perbaikan & Pemantauan Pelaksanaan"
               description="Sesuai KeputusanPerbaikan.tetapkanPrioritas() dan pantauPelaksanaan()."
               icon={<Gavel className="h-4 w-4" />}
             />
